@@ -26,6 +26,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Summit Stories uses the camera so you can attach a photo to each check-in.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Summit Stories uses your location to show nearby places and confirm check-ins.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Summit Stories saves your selected adventure photos to your journal.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Summit Stories lets you choose a photo to include with your adventure story.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

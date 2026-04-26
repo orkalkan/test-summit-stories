@@ -1,9 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -95,35 +92,11 @@ class _PoiDetailsScreenState extends ConsumerState<PoiDetailsScreen>
 
     setState(() => _submitting = true);
     try {
-      String? photoUrl;
-      if (_image != null) {
-        final ref = FirebaseStorage.instance.ref().child('photos/${DateTime.now().millisecondsSinceEpoch}.jpg');
-        await ref.putFile(_image!);
-        photoUrl = await ref.getDownloadURL();
-      }
-
       await ref.read(visitsProvider.notifier).put(widget.poi.id, {
         'poiId': widget.poi.id, 'time': DateTime.now().toIso8601String(),
         'distanceMeters': d, 'points': widget.poi.points,
         'note': _noteCtrl.text.trim(), 'photoPath': _image?.path,
         'type': widget.poi.type,
-      });
-
-      // Update Firestore user doc for leaderboard
-      final uid   = FirebaseAuth.instance.currentUser?.uid;
-      final email = FirebaseAuth.instance.currentUser?.email;
-      if (uid != null && email != null) {
-        final box = ref.read(visitsProvider);
-        final total = box.values.fold<int>(0, (s, v) => s + ((v as Map?)?['points'] as num? ?? 0).toInt());
-        await FirebaseFirestore.instance.collection('users').doc(uid).set(
-            {'email': email, 'points': total, 'updatedAt': FieldValue.serverTimestamp()},
-            SetOptions(merge: true));
-      }
-
-      await FirebaseFirestore.instance.collection('posts').add({
-        'user': email, 'photo': photoUrl, 'location': widget.poi.name,
-        'note': _noteCtrl.text.trim(), 'type': widget.poi.type,
-        'time': FieldValue.serverTimestamp(), 'likedBy': [], 'commentCount': 0,
       });
 
       if (!mounted) return;

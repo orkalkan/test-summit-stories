@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_export.dart';
+import '../core/app_runtime.dart';
 import '../providers/providers.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
@@ -37,7 +38,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     final stats    = ref.watch(userStatsProvider);
     final badges   = ref.watch(badgesProvider);
     final user     = AuthService.currentUser;
-    final email    = user?.email ?? 'Explorer';
+    final email    = user?.email ?? (AppRuntime.isGuestMode ? 'Local Explorer' : 'Explorer');
     final initials = _initials(email);
     final unlocked = badges.valueOrNull?.where((b) => b.unlocked as bool).length ?? 0;
     final level    = stats.points ~/ 100 + 1; // rough level from points
@@ -89,11 +90,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                       Expanded(child: _ActionBtn(
                         icon: Icons.settings_outlined, label: 'Settings',
                         style: _ActionStyle.outline,
-                        onTap: () => _showLogoutDialog(context),
+                        onTap: AppRuntime.isGuestMode ? () {} : () => _showLogoutDialog(context),
                       )),
                       const SizedBox(width: 12),
                       Expanded(child: _ActionBtn(
-                        icon: Icons.share_outlined, label: 'Share Profile',
+                        icon: AppRuntime.isGuestMode ? Icons.info_outline_rounded : Icons.share_outlined,
+                        label: AppRuntime.isGuestMode ? 'Local Mode' : 'Share Profile',
                         style: _ActionStyle.filled,
                         onTap: () {},
                       )),
@@ -118,6 +120,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   String _fmt(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}k' : '$n';
 
   Future<void> _showLogoutDialog(BuildContext context) async {
+    if (AppRuntime.isGuestMode) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -207,7 +210,7 @@ class _ProfileHero extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.terrain_rounded, size: 11, color: AppTheme.accentGold),
                     const SizedBox(width: 4),
-                    Text('Explorer', style: const TextStyle(fontFamily: 'Karla', fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.accentGold)),
+                    Text(AppRuntime.isGuestMode ? 'Local Mode' : 'Explorer', style: const TextStyle(fontFamily: 'Karla', fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.accentGold)),
                   ]),
                 ),
                 const SizedBox(height: 4),

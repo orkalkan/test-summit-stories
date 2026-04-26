@@ -1,12 +1,10 @@
 import 'dart:ui';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
-import 'firebase_options.dart';
 import 'core/app_export.dart';
+import 'core/app_runtime.dart';
 import 'services/auth_service.dart';
 
 import 'screens/login_screen.dart';
@@ -21,7 +19,7 @@ Future<void> main() async {
   await Hive.initFlutter();
   await Hive.openBox('visits');
   await Hive.openBox('badges');
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await AppRuntime.initializeFirebase();
   runApp(const ProviderScope(child: MyApp()));
 }
 
@@ -33,15 +31,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.theme,
-      home: StreamBuilder<User?>(
-        stream: AuthService.authStateChanges,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(body: AppLoadingOverlay());
-          }
-          return snapshot.hasData ? const MainShell() : const LoginScreen();
-        },
-      ),
+      home: const MainShell(),
       routes: {
         '/login':   (_) => const LoginScreen(),
         '/map':     (_) => const MainShell(),
@@ -74,7 +64,38 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: _currentIndex, children: _screens),
+      body: Stack(
+        children: [
+          IndexedStack(index: _currentIndex, children: _screens),
+          if (AppRuntime.isGuestMode)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.backgroundCard.withValues(alpha: 0.94),
+                    borderRadius: const BorderRadius.all(AppRadius.md),
+                    border: Border.all(color: AppTheme.glassBorder),
+                  ),
+                  child: const Text(
+                    'Running in local explorer mode. Cloud login, feed, and sync are temporarily disabled.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Karla',
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
       bottomNavigationBar: _AppNavBar(
         currentIndex: _currentIndex,
         onTap: (i) => setState(() => _currentIndex = i),

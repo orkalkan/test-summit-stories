@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/app_runtime.dart';
 import '../theme/app_theme.dart';
 import '../services/auth_service.dart';
 
@@ -53,7 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       if (!mounted) return;
       setState(() => _isLoading = false);
       if (user != null) {
-        Navigator.pushReplacementNamed(context, '/');
+        Navigator.pushReplacementNamed(context, '/map');
       } else { _snack('Invalid email or password'); }
     }
   }
@@ -188,6 +189,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                   style: const TextStyle(fontFamily: 'Karla', fontWeight: FontWeight.w700, fontSize: 16)),
                             ),
                           ),
+                          if (AppRuntime.isGuestMode) ...[
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.pushReplacementNamed(context, '/map'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppTheme.textPrimary,
+                                  side: const BorderSide(color: AppTheme.glassBorder),
+                                  padding: const EdgeInsets.symmetric(vertical: 18),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Continue in Local Mode',
+                                  style: TextStyle(
+                                    fontFamily: 'Karla',
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ]),
                       ),
                     ),

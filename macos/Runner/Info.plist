@@ -22,6 +22,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Summit Stories uses the camera so you can attach a photo to each check-in.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Summit Stories uses your location to show nearby places and confirm check-ins.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Summit Stories lets you choose a photo to include with your adventure story.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>

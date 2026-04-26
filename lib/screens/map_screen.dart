@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../core/app_export.dart';
+import '../core/app_runtime.dart';
 import '../core/poi.dart';
 import '../providers/providers.dart';
 import 'poi_details_screen.dart';
@@ -32,9 +32,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void initState() { super.initState(); _initPerm(); }
 
   Future<void> _initPerm() async {
-    final s = await Permission.locationWhenInUse.request();
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
     if (!mounted) return;
-    setState(() => _hasPerm = s.isGranted);
+    setState(() {
+      _hasPerm = permission != LocationPermission.denied &&
+          permission != LocationPermission.deniedForever;
+    });
   }
 
   PoiFilter get _currentFilter => [PoiFilter.all, PoiFilter.nature, PoiFilter.culture][_filterIdx];
@@ -84,6 +90,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final filteredAsync = ref.watch(filteredPoisProvider);
     final visits        = ref.watch(visitsProvider);
     final me            = ref.watch(locationProvider).valueOrNull;
+
+    if (!AppRuntime.supportsInteractiveMap) {
+      return _MapFallbackScreen(
+        filteredAsync: filteredAsync,
+        visits: visits,
+        me: me,
+      );
+    }
 
     filteredAsync.whenData((pois) => _buildMarkers(pois, visits));
 
@@ -181,6 +195,177 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           ),
         ),
       ]),
+    );
+  }
+}
+
+class _MapFallbackScreen extends ConsumerWidget {
+  final AsyncValue<List<Poi>> filteredAsync;
+  final Map<String, dynamic> visits;
+  final Position? me;
+
+  const _MapFallbackScreen({
+    required this.filteredAsync,
+    required this.visits,
+    required this.me,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundDeep,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Explore',
+                  style: TextStyle(
+                    fontFamily: 'Lora',
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: _MapModeNotice(),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: filteredAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => EmptyStateWidget(
+                  icon: Icons.map_outlined,
+                  title: 'Map unavailable',
+                  description: error.toString(),
+                ),
+                data: (pois) => ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+                  itemCount: pois.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final poi = pois[index];
+                    final visited = visits.containsKey(poi.id);
+                    final distance = me == null
+                        ? null
+                        : Geolocator.distanceBetween(
+                            me!.latitude,
+                            me!.longitude,
+                            poi.lat,
+                            poi.lng,
+                          );
+                    return GestureDetector(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PoiDetailsScreen(poi: poi, me: me),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppTheme.backgroundCard,
+                          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                          border: Border.all(color: AppTheme.glassBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    poi.name,
+                                    style: const TextStyle(
+                                      fontFamily: 'Lora',
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                if (visited)
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: AppTheme.badgeNature,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              poi.categoryLabel,
+                              style: const TextStyle(
+                                fontFamily: 'Karla',
+                                fontSize: 13,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              poi.description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Karla',
+                                fontSize: 14,
+                                color: AppTheme.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                            if (distance != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                '${(distance / 1000).toStringAsFixed(1)} km away',
+                                style: const TextStyle(
+                                  fontFamily: 'Karla',
+                                  fontSize: 12,
+                                  color: AppTheme.accentGold,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MapModeNotice extends StatelessWidget {
+  const _MapModeNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.glassSurface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: AppTheme.glassBorder),
+      ),
+      child: const Text(
+        'Interactive maps are disabled on this Apple build until a native Google Maps key is configured. You can still browse places and open their details.',
+        style: TextStyle(
+          fontFamily: 'Karla',
+          fontSize: 13,
+          color: AppTheme.textSecondary,
+          height: 1.5,
+        ),
+      ),
     );
   }
 }

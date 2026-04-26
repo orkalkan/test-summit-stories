@@ -1,45 +1,31 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import '../core/app_runtime.dart';
+
+class AppUser {
+  final String uid;
+  final String email;
+
+  const AppUser({
+    required this.uid,
+    required this.email,
+  });
+}
 
 class AuthService {
-  static final FirebaseAuth _auth = FirebaseAuth.instance;
+  static const AppUser? _currentUser = null;
 
-  static Future<User?> login(String email, String password) async {
-    try {
-      final credential = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      return credential.user;
-    } on FirebaseAuthException catch (e) {
-      print('Грешка при вход: ${e.code}');
-      return null;
-    } catch (e) {
-      print(e.toString());
-      return null;
-    }
+  static Future<AppUser?> login(String email, String password) async {
+    if (AppRuntime.isGuestMode) return null;
+    return _currentUser;
   }
 
-  static Future<User?> register(String email, String password) async {
-    try {
-      final credential = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      return credential.user;
-    } on FirebaseAuthException catch (e) {
-      print('Грешка при регистрация: ${e.code}');
-      return null;
-    } catch (e) {
-      print(e.toString());
-      return null;
-    }
+  static Future<AppUser?> register(String email, String password) async {
+    if (AppRuntime.isGuestMode) return null;
+    return _currentUser;
   }
 
-  static Future<void> logout() async {
-    await _auth.signOut();
-  }
+  static Future<void> logout() async {}
 
-  static User? get currentUser => _auth.currentUser;
+  static AppUser? get currentUser => _currentUser;
 
-  static Stream<User?> get authStateChanges => _auth.authStateChanges();
+  static Stream<AppUser?> get authStateChanges => const Stream<AppUser?>.empty();
 }

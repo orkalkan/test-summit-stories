@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hive/hive.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../core/poi.dart';
 import '../services/poi_service.dart';
@@ -38,8 +37,14 @@ final searchResultsProvider = FutureProvider<List<Poi>>((ref) async {
 });
 
 final locationProvider = FutureProvider<Position?>((ref) async {
-  final status = await Permission.locationWhenInUse.request();
-  if (!status.isGranted) return null;
+  var permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+  if (permission == LocationPermission.denied ||
+      permission == LocationPermission.deniedForever) {
+    return null;
+  }
   try {
     return await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
   } catch (_) { return null; }
